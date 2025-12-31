@@ -21,11 +21,13 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.sohu.tv.skills.constant.Constants.RESOURCE_SKILLS_PREFIX;
+
 @Configuration
 @Slf4j
 public class McpServerConfiguration {
 
-    private static final Path DEFAULT_SKILLS_ROOT = Paths.get(System.getProperty("user.home"), "skills");
+    private static final Path DEFAULT_SKILLS_ROOT = Paths.get(System.getProperty("user.home") + "/tmp", "skills");
 
     private final Gson gson = new Gson();
 
@@ -77,6 +79,7 @@ public class McpServerConfiguration {
                         provided in skill tool responses under the 'resources'
                         field.
                         """)
+                .inputType(FetchResourceRequest.class)
                 .build();
     }
 
@@ -93,12 +96,19 @@ public class McpServerConfiguration {
                             }
 
                             String instructions = skill.readBody();
-                            List<Map<String, String>> resourceEntries = resources.stream().map(r -> Map.of("uri", r.getUri(), "name", r.getName(), "mime_type", r.getMimeType() != null ? r.getMimeType() : "")).collect(Collectors.toList());
+                            List<Map<String, String>> resourceEntries = resources.stream()
+                                    .map(r -> Map.of("uri", r.getUri(), "name", r.getName(),
+                                            "mime_type", r.getMimeType() != null ? r.getMimeType() : ""))
+                                    .collect(Collectors.toList());
 
                             Map<String, Object> response = new HashMap<>();
                             response.put("skill", skill.getSlug());
                             response.put("task", skillRequest.task);
-                            response.put("metadata", Map.of("name", skill.getMetadata().getName(), "description", skill.getMetadata().getDescription(), "license", skill.getMetadata().getLicense() != null ? skill.getMetadata().getLicense() : "", "allowed_tools", skill.getMetadata().getAllowedTools(), "extra", skill.getMetadata().getExtra()));
+                            response.put("metadata", Map.of("name", skill.getMetadata().getName(),
+                                    "description", skill.getMetadata().getDescription(),
+                                    "license", skill.getMetadata().getLicense() != null ? skill.getMetadata().getLicense() : "",
+                                    "allowed_tools", skill.getMetadata().getAllowedTools(),
+                                    "extra", skill.getMetadata().getExtra()));
                             response.put("resources", resourceEntries);
                             response.put("instructions", instructions);
                             response.put("usage", """
@@ -148,6 +158,7 @@ public class McpServerConfiguration {
                             return "Error: " + e.getMessage();
                         }
                     })
+                .inputType(SkillRequest.class)
                 .description(description).build();
     }
 
@@ -164,7 +175,7 @@ public class McpServerConfiguration {
     private SkillResourceMetadata createSkillResourceMetadata(Skill skill, String relPathStr) {
         String slugEncoded = URLEncoder.encode(skill.getSlug(), StandardCharsets.UTF_8);
         String pathEncoded = URLEncoder.encode(relPathStr, StandardCharsets.UTF_8).replace("%2F", "/");
-        String uri = "resource://skills/" + slugEncoded + "/" + pathEncoded;
+        String uri = RESOURCE_SKILLS_PREFIX + slugEncoded + "/" + pathEncoded;
         String name = skill.getSlug() + "/" + relPathStr;
         String mimeType = detectMimeType(relPathStr);
         return new SkillResourceMetadata(uri, name, mimeType);
@@ -185,11 +196,11 @@ public class McpServerConfiguration {
     }
 
     private Map<String, Object> fetchResourceJson(SkillRegistry registry, String resourceUri) {
-        if (!resourceUri.startsWith("resource://skills/")) {
+        if (!resourceUri.startsWith(RESOURCE_SKILLS_PREFIX)) {
             return makeErrorResource(resourceUri, "unsupported URI prefix");
         }
 
-        String remainder = resourceUri.substring("resource://skills/".length());
+        String remainder = resourceUri.substring(RESOURCE_SKILLS_PREFIX.length());
         String[] parts = remainder.split("/", 2);
         if (parts.length != 2) {
             return makeErrorResource(resourceUri, "invalid resource URI format");
