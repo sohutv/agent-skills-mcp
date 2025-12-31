@@ -15,3 +15,6 @@ management:
         include: '*'
     access:
       default: unrestricted
+
+skills:
+  root: /Users/jackli/tmp/skills

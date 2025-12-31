@@ -4,3 +4,6 @@ spring:
 
 apollo:
   env: test
+
+skills:
+  root: /opt/skills

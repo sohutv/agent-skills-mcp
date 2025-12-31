@@ -9,3 +9,6 @@ spring:
 
 apollo:
   env: online
+
+skills:
+  root: /opt/skills

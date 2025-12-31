@@ -1,6 +1,5 @@
 package com.sohu.tv.skills.server;
 
-import com.google.gson.Gson;
 import com.sohu.tv.skills.domain.Skill;
 import com.sohu.tv.skills.domain.SkillResourceMetadata;
 import com.sohu.tv.skills.exception.SkillError;
@@ -10,15 +9,16 @@ import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,13 +29,14 @@ import static com.sohu.tv.skills.constant.Constants.RESOURCE_SKILLS_PREFIX;
 @Slf4j
 public class McpServerConfiguration {
 
-    private static final Path DEFAULT_SKILLS_ROOT = Paths.get("/Users/jackli/tmp/skills");
+    @Value("${skills.root:skills}")
+    private String skillsRootPath;
 
-    private final Gson gson = new Gson();
+    private final JsonMapper jsonMapper = new JsonMapper();
 
     @Bean
     public SkillRegistry skillRegistry() {
-        SkillRegistry registry = new SkillRegistry(DEFAULT_SKILLS_ROOT);
+        SkillRegistry registry = new SkillRegistry(Path.of(skillsRootPath));
         registry.load();
         return registry;
     }
@@ -161,7 +162,7 @@ public class McpServerConfiguration {
                             best practices you can apply to user tasks.
                             """.strip());
 
-                            return gson.toJson(response);
+                            return jsonMapper.writeValueAsString(response);
 
                         } catch (Exception e) {
                             log.error("Skill {} invocation failed: {}", skill.getSlug(), e.getMessage());
