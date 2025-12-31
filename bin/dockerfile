@@ -1,0 +1,36 @@
+FROM private-registry.sohucs.com/sohutv/jdk_base_image
+ADD profile /etc/profile
+RUN mkdir -p /opt/deploy-service/project_name
+ADD trace.tar.gz /opt/
+RUN rm -rf /opt/trace/pinpoint-agent/tools
+ADD boot_start.sh /opt/deploy-service/boot_start.sh
+ADD project_name.package_type /opt/deploy-service/project_name/project_name.package_type
+# unpacking the executable jar
+RUN mv /opt/deploy-service/project_name /opt/deploy-service/project_name.original &&  \
+    java -Djarmode=tools -jar /opt/deploy-service/project_name.original/project_name.package_type extract  \
+    --destination /opt/deploy-service/project_name/
+RUN echo "StrictModes no" >> /etc/ssh/sshd_config
+RUN echo "cd /data/\$(hostname)/logs" >> /root/.bash_profile
+# get secret and save to /opt/deploy-service/roleId
+RUN bash -c 'if [ "unknown" != vault_application_name ]; then \
+      response=$(curl --request POST \
+                       --url get_roleId_url \
+                       --header "Content-Type: application/x-www-form-urlencoded" \
+                       --data project=vault_application_name \
+                       --data user=current_user) && \
+          if [ -n "$response" ] && [[ "$response" != vaultError* ]]; then \
+            echo "$response" > /opt/deploy-service/roleId; \
+          else \
+            echo "response is $response"; \
+            echo "Failed to get a legal response from $url" >&2; \
+            exit 1; \
+          fi \
+    fi'
+RUN echo 'git_repo_ssh_url' > /opt/deploy-service/git-repo-ssh && echo 'git_repo_branch' > /opt/deploy-service/git-repo-branch
+
+RUN mkdir -p /opt/skills
+COPY pdf /opt/skills/
+
+EXPOSE 22
+EXPOSE 8080
+ENTRYPOINT ["/usr/bin/tini", "--", "/opt/deploy-service/boot_start.sh"]
