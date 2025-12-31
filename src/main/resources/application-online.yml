@@ -1,0 +1,11 @@
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://eureka1.tvindex.sohuno.com:8761/eureka/,http://eureka2.tvindex.sohuno.com:8761/eureka/,http://eureka3.tvindex.sohuno.com:8761/eureka/,http://eureka4.tvindex.sohuno.com:8761/eureka/
+
+spring:
+  application:
+    name: ai.agent-skills-mcp.online
+
+apollo:
+  env: online

@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: ai.agent-skills-mcp.local
+
+apollo:
+  env: local
+
+management:
+  endpoint:
+    env:
+      show-values: always
+  endpoints:
+    web:
+      exposure:
+        include: '*'
+    access:
+      default: unrestricted
