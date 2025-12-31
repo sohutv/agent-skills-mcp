@@ -5,6 +5,8 @@ import com.sohu.tv.skills.domain.Skill;
 import com.sohu.tv.skills.domain.SkillResourceMetadata;
 import com.sohu.tv.skills.exception.SkillError;
 import com.sohu.tv.skills.registry.SkillRegistry;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
@@ -27,13 +29,12 @@ import static com.sohu.tv.skills.constant.Constants.RESOURCE_SKILLS_PREFIX;
 @Slf4j
 public class McpServerConfiguration {
 
-    private static final Path DEFAULT_SKILLS_ROOT = Paths.get(System.getProperty("user.home") + "/tmp", "skills");
+    private static final Path DEFAULT_SKILLS_ROOT = Paths.get("/Users/jackli/tmp/skills");
 
     private final Gson gson = new Gson();
 
     @Bean
     public SkillRegistry skillRegistry() {
-        // TODO: You might want to make the root path configurable via properties
         SkillRegistry registry = new SkillRegistry(DEFAULT_SKILLS_ROOT);
         registry.load();
         return registry;
@@ -42,9 +43,6 @@ public class McpServerConfiguration {
     @Bean
     public List<ToolCallback> skillsToolCallbacks(SkillRegistry registry) {
         List<ToolCallback> callbacks = new ArrayList<>();
-
-        // Register resource tool
-        callbacks.add(createResourceToolCallback(registry));
 
         // Register skill tools
         for (Skill skill : registry.getSkills()) {
@@ -55,32 +53,44 @@ public class McpServerConfiguration {
         return callbacks;
     }
 
-    private ToolCallback createResourceToolCallback(SkillRegistry registry){
-        return FunctionToolCallback.builder("fetch_resource",
-                    (Function<FetchResourceRequest, String>) fetchResourceRequest -> {
-                        log.info("fetch_resource invoked for URI: {}", fetchResourceRequest.resourceUri);
-                        if (fetchResourceRequest.resourceUri == null || fetchResourceRequest.resourceUri.isEmpty()) {
-                            return "Error: resourceUri is required";
-                        }
+    @Bean
+    public List<McpStatelessServerFeatures.SyncResourceSpecification> myResources(SkillRegistry registry) {
+        List<McpStatelessServerFeatures.SyncResourceSpecification> specifications = new ArrayList<>();
+
+        for (Skill skill : registry.getSkills()) {
+            Iterator<String> it = skill.iterResourcePaths();
+            while (it.hasNext()) {
+                String relPathStr = it.next();
+                SkillResourceMetadata metadata = createSkillResourceMetadata(skill, relPathStr);
+
+                var resource = McpSchema.Resource.builder()
+                        .uri(metadata.getUri())
+                        .name(metadata.getName())
+                        .mimeType(metadata.getMimeType())
+                        .build();
+
+                var spec = new McpStatelessServerFeatures.SyncResourceSpecification(resource, (_, _) -> {
+                    try {
+                        byte[] data = skill.openBytes(relPathStr);
                         try {
-                            return gson.toJson(fetchResourceJson(registry, fetchResourceRequest.resourceUri));
+                            String text = new String(data, StandardCharsets.UTF_8);
+                            return new McpSchema.ReadResourceResult(
+                                    List.of(new McpSchema.TextResourceContents(metadata.getUri(), metadata.getMimeType(), text))
+                            );
                         } catch (Exception e) {
-                            log.error("Unexpected error fetching resource {}: {}", fetchResourceRequest.resourceUri, e.getMessage());
-                            return "Error: unexpected error: " + e.getMessage();
+                            String base64 = Base64.getEncoder().encodeToString(data);
+                            return new McpSchema.ReadResourceResult(
+                                    List.of(new McpSchema.BlobResourceContents(metadata.getUri(), metadata.getMimeType(), base64))
+                            );
                         }
-                })
-                .description("""
-                        [FALLBACK ONLY] Fetch a skill resource by URI.
-                        IMPORTANT: Only use this if your client does NOT support
-                        native MCP resource fetching. If your client supports MCP
-                        resources, use the native resource fetching mechanism
-                        instead. This tool only supports URIs in the format:
-                        resource://skills/{skill-slug}/{path}. Resource URIs are
-                        provided in skill tool responses under the 'resources'
-                        field.
-                        """)
-                .inputType(FetchResourceRequest.class)
-                .build();
+                    } catch (IOException e) {
+                        throw new RuntimeException("Failed to read resource '" + relPathStr + "' from skill: " + e.getMessage(), e);
+                    }
+                });
+                specifications.add(spec);
+            }
+        }
+        return specifications;
     }
 
     private ToolCallback createSkillToolCallback(Skill skill, List<SkillResourceMetadata> resources) {
@@ -194,58 +204,6 @@ public class McpServerConfiguration {
             return "application/octet-stream";
         }
     }
-
-    private Map<String, Object> fetchResourceJson(SkillRegistry registry, String resourceUri) {
-        if (!resourceUri.startsWith(RESOURCE_SKILLS_PREFIX)) {
-            return makeErrorResource(resourceUri, "unsupported URI prefix");
-        }
-
-        String remainder = resourceUri.substring(RESOURCE_SKILLS_PREFIX.length());
-        String[] parts = remainder.split("/", 2);
-        if (parts.length != 2) {
-            return makeErrorResource(resourceUri, "invalid resource URI format");
-        }
-
-        String slug = java.net.URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
-        String relPathStr = java.net.URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
-
-        try {
-            Skill skill = registry.get(slug);
-            byte[] data = skill.openBytes(relPathStr);
-            String content;
-            String encoding;
-            try {
-                content = new String(data, StandardCharsets.UTF_8);
-                encoding = "utf-8";
-            } catch (Exception e) {
-                content = Base64.getEncoder().encodeToString(data);
-                encoding = "base64";
-            }
-
-            return Map.of(
-                    "uri", resourceUri,
-                    "name", slug + "/" + relPathStr,
-                    "mime_type", detectMimeType(relPathStr),
-                    "content", content,
-                    "encoding", encoding
-            );
-
-        } catch (Exception e) {
-            return makeErrorResource(resourceUri, "failed to read resource: " + e.getMessage());
-        }
-    }
-
-    private Map<String, Object> makeErrorResource(String resourceUri, String message) {
-        return Map.of(
-                "uri", resourceUri,
-                "name", "invalid resource",
-                "mime_type", "text/plain",
-                "content", "Error: " + message,
-                "encoding", "utf-8"
-        );
-    }
-
-    public record FetchResourceRequest(String resourceUri) { }
 
     public record SkillRequest(String task) { }
 }
