@@ -28,8 +28,7 @@ RUN bash -c 'if [ "unknown" != vault_application_name ]; then \
     fi'
 RUN echo 'git_repo_ssh_url' > /opt/deploy-service/git-repo-ssh && echo 'git_repo_branch' > /opt/deploy-service/git-repo-branch
 
-RUN mkdir -p /opt/skills
-COPY pdf /opt/skills/
+COPY skills /opt/skills
 
 EXPOSE 22
 EXPOSE 8080

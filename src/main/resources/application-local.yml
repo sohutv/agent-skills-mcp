@@ -17,4 +17,4 @@ management:
       default: unrestricted
 
 skills:
-  root: /Users/jackli/tmp/skills
+  root: /Users/jackli/workspace/agent-skills-mcp/bin/skills
