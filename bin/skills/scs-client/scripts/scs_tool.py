@@ -25,6 +25,8 @@ def upload_file(access_key, secret_key, bucket_name, local_path, remote_path=Non
         # Get extension from local file
         _, ext = os.path.splitext(local_path)
         remote_path = f"{uuid.uuid4()}{ext}"
+    else:
+        remote_path = f"{uuid.uuid4()}-{remote_path}"
 
     try:
         conn = SCSConnection(access_key, secret_key)
