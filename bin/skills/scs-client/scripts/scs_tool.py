@@ -20,7 +20,7 @@ def upload_file(access_key, secret_key, bucket_name, local_path, remote_path=Non
         print("Error: 'vulpo' library not found. Please install the Sohu Cloud Storage SDK.")
         sys.exit(1)
 
-    # Generate UUID for remote_path if not provided
+    # Generate UUID for remote_path to make sure it's unique
     if not remote_path:
         # Get extension from local file
         _, ext = os.path.splitext(local_path)
