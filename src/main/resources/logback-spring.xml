@@ -4,68 +4,12 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <springProperty scope="context" name="appName" source="spring.application.name"/>
     <jmxConfigurator/>
-    <springProfile name="local,test,online">
-        <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
-            <encoder>
-                <pattern>${CONSOLE_LOG_PATTERN}</pattern>
-            </encoder>
-        </appender>
-        <root level="INFO">
-            <appender-ref ref="console"/>
-        </root>
-    </springProfile>
-
-    <springProfile name="test,online">
-        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOGS_DIR}/stdout.log</file>
-            <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-                <pattern>${FILE_LOG_PATTERN}</pattern>
-            </encoder>
-
-            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-                <FileNamePattern>${LOGS_DIR}/otherdays/stdout.%d{yyyy-MM-dd}.log</FileNamePattern>
-                <MaxHistory>7</MaxHistory>
-            </rollingPolicy>
-        </appender>
-
-        <appender name="FILE_ERROR" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOGS_DIR}/stderr.log</file>
-            <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-                <pattern>${FILE_LOG_PATTERN}</pattern>
-            </encoder>
-
-            <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-                <level>WARN</level>
-            </filter>
-
-            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-                <FileNamePattern>${LOGS_DIR}/otherdays/stderr.%d{yyyy-MM-dd}.log</FileNamePattern>
-                <MaxHistory>7</MaxHistory>
-            </rollingPolicy>
-        </appender>
-
-        <appender name="json" class="ch.qos.logback.core.rolling.RollingFileAppender">
-            <file>${LOGS_DIR}/json.log</file>
-            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-                <customFields>
-                    {
-                    "cluster_name": "${CLUSTER_NAME}",
-                    "my_pod_namespace": "${MY_POD_NAMESPACE}",
-                    "my_pod_name": "${MY_POD_NAME}",
-                    "my_node_name": "${MY_NODE_NAME}",
-                    "my_pod_ip": "${MY_POD_IP}"
-                    }
-                </customFields>
-            </encoder>
-            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-                <FileNamePattern>${LOGS_DIR}/otherdays/json.%d{yyyy-MM-dd}.log</FileNamePattern>
-                <MaxHistory>1</MaxHistory>
-            </rollingPolicy>
-        </appender>
-        <root level="INFO">
-            <appender-ref ref="FILE"/>
-            <appender-ref ref="FILE_ERROR"/>
-            <appender-ref ref="json"/>
-        </root>
-    </springProfile>
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="console"/>
+    </root>
 </configuration>

@@ -1,9 +1,0 @@
-spring:
-  application:
-    name: ai.agent-skills-mcp.test
-
-apollo:
-  env: test
-
-skills:
-  root: /opt/skills
